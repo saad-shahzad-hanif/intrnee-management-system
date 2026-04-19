@@ -4,8 +4,22 @@ const cors = require("cors");
 
 const app = express();
 
-app.use(express.json());
-app.use(cors());
+// Configure CORS to allow requests from Vercel frontend
+const corsOptions = {
+  origin: [
+    'https://intrnee-management-system.vercel.app',
+    'https://intrnee-management-system-production.up.railway.app',
+    'http://localhost:5173',
+    'http://localhost:3000'
+  ],
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+};
+
+app.use(cors(corsOptions));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Routes
 app.use("/api/auth", require("./routes/authRoutes"));

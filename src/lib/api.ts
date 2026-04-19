@@ -2,8 +2,9 @@ import axios from 'axios'
 
 // Axios is used to model a production API layer.
 export const api = axios.create({
-  baseURL: 'intrnee-management-system-production.up.railway.app', // Add your actual backend URL here
+  baseURL: 'https://intrnee-management-system-production.up.railway.app', // Add your actual backend URL here
   timeout: 8_000,
+  withCredentials: true,
 })
 
 // Add token to requests
