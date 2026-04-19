@@ -1,14 +1,14 @@
-require("dotenv").config();
-const { PrismaClient } = require('@prisma/client');
-const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
+import 'dotenv/config';
+import { PrismaClient } from '@prisma/client';
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 
 const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
 
 export default async function handler(req, res) {
   // Set CORS headers
-  res.setHeader('Access-Control-Allow-Origin', 'https://intrnee-management-system.vercel.app');
+  res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   
@@ -16,13 +16,14 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  const path = req.query.path || '';
+  const path = req.query.path || [];
+  const pathStr = Array.isArray(path) ? path.join('/') : path;
   const method = req.method;
 
   // ==================== AUTH ROUTES ====================
 
   // POST /api/auth/register
-  if (path === 'register' && method === 'POST') {
+  if (pathStr === 'register' && method === 'POST') {
     try {
       const { name, email, password, role, university, program, organization, profilePicture } = req.body;
 
@@ -86,29 +87,29 @@ export default async function handler(req, res) {
           name: user.name,
           email: user.email,
           role: user.role,
-          university: user.university,
-          program: user.program,
-          organization: user.organization,
-          profilePicture: user.profilePicture,
         },
       });
     } catch (error) {
-      console.error("Registration error:", error);
-      return res.status(500).json({ error: "Registration failed: " + error.message });
+      console.error("Register error:", error);
+      return res.status(500).json({ error: "Registration failed" });
     }
   }
 
   // POST /api/auth/login
-  if (path === 'login' && method === 'POST') {
+  if (pathStr === 'login' && method === 'POST') {
     try {
       const { email, password } = req.body;
 
-      if (!email || !password) {
-        return res.status(400).json({ error: "Email and password are required" });
+      if (!email || !email.trim()) {
+        return res.status(400).json({ error: "Email is required" });
+      }
+
+      if (!password) {
+        return res.status(400).json({ error: "Password is required" });
       }
 
       const user = await prisma.user.findUnique({
-        where: { email },
+        where: { email: email.trim() },
       });
 
       if (!user) {
@@ -135,11 +136,9 @@ export default async function handler(req, res) {
           name: user.name,
           email: user.email,
           role: user.role,
-          company: user.company,
           university: user.university,
           program: user.program,
           organization: user.organization,
-          profilePicture: user.profilePicture,
         },
       });
     } catch (error) {
@@ -149,7 +148,7 @@ export default async function handler(req, res) {
   }
 
   // GET /api/auth/me
-  if (path === 'me' && method === 'GET') {
+  if (pathStr === 'me' && method === 'GET') {
     try {
       const authHeader = req.headers.authorization;
       if (!authHeader) {
@@ -161,32 +160,28 @@ export default async function handler(req, res) {
 
       const user = await prisma.user.findUnique({
         where: { id: decoded.id },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          company: true,
-          university: true,
-          program: true,
-          organization: true,
-          profilePicture: true,
-          createdAt: true,
-        },
       });
 
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
 
-      return res.json({ user });
+      return res.json({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        university: user.university,
+        program: user.program,
+        organization: user.organization,
+      });
     } catch (error) {
       return res.status(401).json({ error: "Invalid token" });
     }
   }
 
   // GET /api/auth/coaches
-  if (path === 'coaches' && method === 'GET') {
+  if (pathStr === 'coaches' && method === 'GET') {
     try {
       const coaches = await prisma.user.findMany({
         where: { role: 'COACH' },
@@ -195,10 +190,9 @@ export default async function handler(req, res) {
           name: true,
           email: true,
           organization: true,
-          profilePicture: true,
         },
       });
-      return res.json({ coaches });
+      return res.json(coaches);
     } catch (error) {
       return res.status(500).json({ error: "Failed to fetch coaches" });
     }

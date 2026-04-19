@@ -1,12 +1,12 @@
-require("dotenv").config();
-const { PrismaClient } = require('@prisma/client');
-const jwt = require("jsonwebtoken");
+import 'dotenv/config';
+import { PrismaClient } from '@prisma/client';
+import jwt from "jsonwebtoken";
 
 const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', 'https://intrnee-management-system.vercel.app');
+  res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   
@@ -14,7 +14,8 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  const path = req.query.path || '';
+  const path = req.query.path || [];
+  const pathStr = Array.isArray(path) ? path.join('/') : path;
   const method = req.method;
 
   // Check authentication
@@ -25,14 +26,14 @@ export default async function handler(req, res) {
       const token = authHeader.split(' ')[1];
       user = jwt.verify(token, JWT_SECRET);
     } catch (e) {
-      // Token invalid
+      return res.status(401).json({ error: "Invalid token" });
     }
   }
 
   // ==================== UNIVERSITY ROUTES ====================
 
   // GET /api/university/internees (public)
-  if (path === 'internees' && method === 'GET') {
+  if (pathStr === 'internees' && method === 'GET') {
     try {
       const internees = await prisma.user.findMany({
         where: { role: 'INTERNEE' },
@@ -57,7 +58,7 @@ export default async function handler(req, res) {
   }
 
   // GET /api/university/attendance/report
-  if (path === 'attendance/report' && method === 'GET') {
+  if (pathStr === 'attendance/report' && method === 'GET') {
     try {
       const { startDate, endDate, university: uniFilter } = req.query;
 
@@ -89,7 +90,7 @@ export default async function handler(req, res) {
   }
 
   // GET /api/university/attendance/summary
-  if (path === 'attendance/summary' && method === 'GET') {
+  if (pathStr === 'attendance/summary' && method === 'GET') {
     try {
       const internees = await prisma.user.findMany({
         where: { role: 'INTERNEE' },
@@ -118,7 +119,7 @@ export default async function handler(req, res) {
   }
 
   // GET /api/university/evaluations
-  if (path === 'evaluations' && method === 'GET') {
+  if (pathStr === 'evaluations' && method === 'GET') {
     try {
       const evaluations = await prisma.evaluation.findMany({
         include: {
@@ -134,7 +135,7 @@ export default async function handler(req, res) {
   }
 
   // GET /api/university/evaluations/summary
-  if (path === 'evaluations/summary' && method === 'GET') {
+  if (pathStr === 'evaluations/summary' && method === 'GET') {
     try {
       const evaluations = await prisma.evaluation.findMany();
       
@@ -152,7 +153,7 @@ export default async function handler(req, res) {
   }
 
   // GET /api/university/certificates/pending
-  if (path === 'certificates/pending' && method === 'GET') {
+  if (pathStr === 'certificates/pending' && method === 'GET') {
     try {
       const certificates = await prisma.certificate.findMany({
         where: { status: 'PENDING' },
@@ -167,9 +168,9 @@ export default async function handler(req, res) {
   }
 
   // POST /api/university/certificates/:certificateId/approve
-  if (path.match(/^certificates\/\d+\/approve$/) && method === 'POST') {
+  if (pathStr.match(/^certificates\/\d+\/approve$/) && method === 'POST') {
     try {
-      const certificateId = parseInt(path.split('/')[1], 10);
+      const certificateId = parseInt(pathStr.split('/')[1], 10);
       
       const certificate = await prisma.certificate.update({
         where: { id: certificateId },
@@ -183,7 +184,7 @@ export default async function handler(req, res) {
   }
 
   // GET /api/university/certificates
-  if (path === 'certificates' && method === 'GET') {
+  if (pathStr === 'certificates' && method === 'GET') {
     try {
       const certificates = await prisma.certificate.findMany({
         where: { status: 'APPROVED' },
@@ -199,7 +200,7 @@ export default async function handler(req, res) {
   }
 
   // GET /api/university/alerts/burnout
-  if (path === 'alerts/burnout' && method === 'GET') {
+  if (pathStr === 'alerts/burnout' && method === 'GET') {
     try {
       const internees = await prisma.user.findMany({
         where: { role: 'INTERNEE' },
@@ -232,7 +233,7 @@ export default async function handler(req, res) {
   }
 
   // GET /api/university/clos
-  if (path === 'clos' && method === 'GET') {
+  if (pathStr === 'clos' && method === 'GET') {
     try {
       const clos = await prisma.cLO.findMany({
         orderBy: { createdAt: 'desc' },
@@ -244,7 +245,7 @@ export default async function handler(req, res) {
   }
 
   // POST /api/university/clos
-  if (path === 'clos' && method === 'POST') {
+  if (pathStr === 'clos' && method === 'POST') {
     try {
       const { name, description, program } = req.body;
 
@@ -263,7 +264,7 @@ export default async function handler(req, res) {
   }
 
   // GET /api/university/coach-ratings
-  if (path === 'coach-ratings' && method === 'GET') {
+  if (pathStr === 'coach-ratings' && method === 'GET') {
     try {
       const ratings = await prisma.coachRating.findMany({
         include: {
@@ -279,7 +280,7 @@ export default async function handler(req, res) {
   }
 
   // GET /api/university/coach-ratings/summary
-  if (path === 'coach-ratings/summary' && method === 'GET') {
+  if (pathStr === 'coach-ratings/summary' && method === 'GET') {
     try {
       const coaches = await prisma.user.findMany({
         where: { role: 'COACH' },

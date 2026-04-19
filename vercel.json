@@ -1,6 +1,9 @@
 {
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/api/auth(.*)", "destination": "/api/auth.js" },
+    { "source": "/api/internee(.*)", "destination": "/api/internee.js" },
+    { "source": "/api/coach(.*)", "destination": "/api/coach.js" },
+    { "source": "/api/university(.*)", "destination": "/api/university.js" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
