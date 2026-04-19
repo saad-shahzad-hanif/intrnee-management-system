@@ -5,40 +5,42 @@ import jwt from "jsonwebtoken";
 const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
 
-export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+export default async function handler(request) {
+  const headers = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  };
+
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 200, headers });
   }
 
-  const path = req.query.path || [];
-  const pathStr = Array.isArray(path) ? path.join('/') : path;
-  const method = req.method;
+  const url = new URL(request.url);
+  const path = url.pathname.replace('/api/coach/', '');
+  const method = request.method;
 
   // Check authentication
-  const authHeader = req.headers.authorization;
+  const authHeader = request.headers.get('authorization');
   let user = null;
   if (authHeader) {
     try {
       const token = authHeader.split(' ')[1];
       user = jwt.verify(token, JWT_SECRET);
     } catch (e) {
-      return res.status(401).json({ error: "Invalid token" });
+      return new Response(JSON.stringify({ error: "Invalid token" }), { status: 401, headers });
     }
   }
 
   // Coach role required for all routes
   if (!user || user.role !== 'COACH') {
-    return res.status(403).json({ error: "Coach access required" });
+    return new Response(JSON.stringify({ error: "Coach access required" }), { status: 403, headers });
   }
 
   // ==================== COACH ROUTES ====================
 
   // GET /api/coach/internees
-  if (pathStr === 'internees' && method === 'GET') {
+  if (path === 'internees' && method === 'GET') {
     try {
       const assignments = await prisma.coachAssignment.findMany({
         where: { coachId: user.id },
@@ -54,14 +56,14 @@ export default async function handler(req, res) {
           },
         },
       });
-      return res.json(assignments.map(a => a.internee));
+      return new Response(JSON.stringify(assignments.map(a => a.internee)), { status: 200, headers });
     } catch (error) {
-      return res.status(500).json({ error: "Failed to fetch internees" });
+      return new Response(JSON.stringify({ error: "Failed to fetch internees" }), { status: 500, headers });
     }
   }
 
   // GET /api/coach/tasks
-  if (pathStr === 'tasks' && method === 'GET') {
+  if (path === 'tasks' && method === 'GET') {
     try {
       const assignments = await prisma.coachAssignment.findMany({
         where: { coachId: user.id },
@@ -76,16 +78,17 @@ export default async function handler(req, res) {
         },
         orderBy: { createdAt: 'desc' },
       });
-      return res.json(tasks);
+      return new Response(JSON.stringify(tasks), { status: 200, headers });
     } catch (error) {
-      return res.status(500).json({ error: "Failed to fetch tasks" });
+      return new Response(JSON.stringify({ error: "Failed to fetch tasks" }), { status: 500, headers });
     }
   }
 
   // POST /api/coach/tasks
-  if (pathStr === 'tasks' && method === 'POST') {
+  if (path === 'tasks' && method === 'POST') {
     try {
-      const { interneeId, title, description, dueDate } = req.body;
+      const body = await request.json();
+      const { interneeId, title, description, dueDate } = body;
       const task = await prisma.task.create({
         data: {
           interneeId: parseInt(interneeId, 10),
@@ -95,17 +98,18 @@ export default async function handler(req, res) {
           dueDate: dueDate ? new Date(dueDate) : null,
         },
       });
-      return res.status(201).json({ message: "Task created", task });
+      return new Response(JSON.stringify({ message: "Task created", task }), { status: 201, headers });
     } catch (error) {
-      return res.status(500).json({ error: "Failed to create task" });
+      return new Response(JSON.stringify({ error: "Failed to create task" }), { status: 500, headers });
     }
   }
 
   // PUT /api/coach/tasks/:id
-  if (pathStr.match(/^tasks\/\d+$/) && method === 'PUT') {
+  if (path.match(/^tasks\/\d+$/) && method === 'PUT') {
     try {
-      const taskId = parseInt(pathStr.split('/')[1], 10);
-      const { status, feedback } = req.body;
+      const taskId = parseInt(path.split('/')[1], 10);
+      const body = await request.json();
+      const { status, feedback } = body;
       const task = await prisma.task.update({
         where: { id: taskId, coachId: user.id },
         data: {
@@ -113,14 +117,14 @@ export default async function handler(req, res) {
           ...(feedback !== undefined && { feedback }),
         },
       });
-      return res.json({ message: "Task updated", task });
+      return new Response(JSON.stringify({ message: "Task updated", task }), { status: 200, headers });
     } catch (error) {
-      return res.status(500).json({ error: "Failed to update task" });
+      return new Response(JSON.stringify({ error: "Failed to update task" }), { status: 500, headers });
     }
   }
 
   // GET /api/coach/logs
-  if (pathStr === 'logs' && method === 'GET') {
+  if (path === 'logs' && method === 'GET') {
     try {
       const assignments = await prisma.coachAssignment.findMany({
         where: { coachId: user.id },
@@ -135,14 +139,14 @@ export default async function handler(req, res) {
         },
         orderBy: { date: 'desc' },
       });
-      return res.json(logs);
+      return new Response(JSON.stringify(logs), { status: 200, headers });
     } catch (error) {
-      return res.status(500).json({ error: "Failed to fetch logs" });
+      return new Response(JSON.stringify({ error: "Failed to fetch logs" }), { status: 500, headers });
     }
   }
 
   // GET /api/coach/evaluations
-  if (pathStr === 'evaluations' && method === 'GET') {
+  if (path === 'evaluations' && method === 'GET') {
     try {
       const evaluations = await prisma.evaluation.findMany({
         where: { coachId: user.id },
@@ -151,16 +155,17 @@ export default async function handler(req, res) {
         },
         orderBy: { createdAt: 'desc' },
       });
-      return res.json(evaluations);
+      return new Response(JSON.stringify(evaluations), { status: 200, headers });
     } catch (error) {
-      return res.status(500).json({ error: "Failed to fetch evaluations" });
+      return new Response(JSON.stringify({ error: "Failed to fetch evaluations" }), { status: 500, headers });
     }
   }
 
   // POST /api/coach/evaluations
-  if (pathStr === 'evaluations' && method === 'POST') {
+  if (path === 'evaluations' && method === 'POST') {
     try {
-      const { interneeId, rating, feedback, strengths, improvements } = req.body;
+      const body = await request.json();
+      const { interneeId, rating, feedback, strengths, improvements } = body;
       const evaluation = await prisma.evaluation.create({
         data: {
           interneeId: parseInt(interneeId, 10),
@@ -171,14 +176,14 @@ export default async function handler(req, res) {
           improvements,
         },
       });
-      return res.status(201).json({ message: "Evaluation created", evaluation });
+      return new Response(JSON.stringify({ message: "Evaluation created", evaluation }), { status: 201, headers });
     } catch (error) {
-      return res.status(500).json({ error: "Failed to create evaluation" });
+      return new Response(JSON.stringify({ error: "Failed to create evaluation" }), { status: 500, headers });
     }
   }
 
   // GET /api/coach/cvs
-  if (pathStr === 'cvs' && method === 'GET') {
+  if (path === 'cvs' && method === 'GET') {
     try {
       const assignments = await prisma.coachAssignment.findMany({
         where: { coachId: user.id },
@@ -192,14 +197,14 @@ export default async function handler(req, res) {
           user: { select: { id: true, name: true, email: true } },
         },
       });
-      return res.json(cvs);
+      return new Response(JSON.stringify(cvs), { status: 200, headers });
     } catch (error) {
-      return res.status(500).json({ error: "Failed to fetch CVs" });
+      return new Response(JSON.stringify({ error: "Failed to fetch CVs" }), { status: 500, headers });
     }
   }
 
   // GET /api/coach/alerts
-  if (pathStr === 'alerts' && method === 'GET') {
+  if (path === 'alerts' && method === 'GET') {
     try {
       const assignments = await prisma.coachAssignment.findMany({
         where: { coachId: user.id },
@@ -218,14 +223,14 @@ export default async function handler(req, res) {
           user: { select: { id: true, name: true, email: true, university: true } },
         },
       });
-      return res.json(logs);
+      return new Response(JSON.stringify(logs), { status: 200, headers });
     } catch (error) {
-      return res.status(500).json({ error: "Failed to fetch alerts" });
+      return new Response(JSON.stringify({ error: "Failed to fetch alerts" }), { status: 500, headers });
     }
   }
 
   // GET /api/coach/stats
-  if (pathStr === 'stats' && method === 'GET') {
+  if (path === 'stats' && method === 'GET') {
     try {
       const assignments = await prisma.coachAssignment.findMany({
         where: { coachId: user.id },
@@ -244,20 +249,21 @@ export default async function handler(req, res) {
         where: { userId: { in: interneeIds } },
       });
 
-      return res.json({
+      return new Response(JSON.stringify({
         totalInternees,
         completedTasks,
         totalLogs: logs.length,
-      });
+      }), { status: 200, headers });
     } catch (error) {
-      return res.status(500).json({ error: "Failed to fetch stats" });
+      return new Response(JSON.stringify({ error: "Failed to fetch stats" }), { status: 500, headers });
     }
   }
 
   // POST /api/coach/complete
-  if (pathStr === 'complete' && method === 'POST') {
+  if (path === 'complete' && method === 'POST') {
     try {
-      const { interneeId } = req.body;
+      const body = await request.json();
+      const { interneeId } = body;
       
       // Create certificate
       const certificate = await prisma.certificate.create({
@@ -266,11 +272,11 @@ export default async function handler(req, res) {
           status: 'PENDING',
         },
       });
-      return res.status(201).json({ message: "Internee completed", certificate });
+      return new Response(JSON.stringify({ message: "Internee completed", certificate }), { status: 201, headers });
     } catch (error) {
-      return res.status(500).json({ error: "Failed to complete internee" });
+      return new Response(JSON.stringify({ error: "Failed to complete internee" }), { status: 500, headers });
     }
   }
 
-  return res.status(404).json({ error: "Endpoint not found" });
+  return new Response(JSON.stringify({ error: "Endpoint not found" }), { status: 404, headers });
 }
