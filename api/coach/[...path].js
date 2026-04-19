@@ -5,8 +5,7 @@ const jwt = require("jsonwebtoken");
 const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
 
-module.exports = async (req, res) => {
-  // Set CORS headers
+export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', 'https://intrnee-management-system.vercel.app');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -15,6 +14,9 @@ module.exports = async (req, res) => {
     return res.status(200).end();
   }
 
+  const path = req.query.path || '';
+  const method = req.method;
+
   // Check authentication
   const authHeader = req.headers.authorization;
   let user = null;
@@ -22,7 +24,6 @@ module.exports = async (req, res) => {
     try {
       const token = authHeader.split(' ')[1];
       user = jwt.verify(token, JWT_SECRET);
-      req.user = user;
     } catch (e) {
       // Token invalid
     }
@@ -33,12 +34,10 @@ module.exports = async (req, res) => {
     return res.status(403).json({ error: "Coach access required" });
   }
 
-  const path = req.url;
-
   // ==================== COACH ROUTES ====================
 
-  // Get all internees assigned to this coach
-  if (path === '/internees' && req.method === 'GET') {
+  // GET /api/coach/internees
+  if (path === 'internees' && method === 'GET') {
     try {
       const internees = await prisma.user.findMany({
         where: { assignedCoachId: user.id, role: 'INTERNEE' },
@@ -58,10 +57,10 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Get internee details
-  if (path.match(/^\/internees\/\d+$/) && req.method === 'GET') {
+  // GET /api/coach/internees/:interneeId
+  if (path.match(/^internees\/\d+$/) && method === 'GET') {
     try {
-      const interneeId = parseInt(path.split('/')[2], 10);
+      const interneeId = parseInt(path.split('/')[1], 10);
       
       const internee = await prisma.user.findUnique({
         where: { id: interneeId },
@@ -84,8 +83,8 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Assign task to internee
-  if (path === '/tasks' && req.method === 'POST') {
+  // POST /api/coach/tasks
+  if (path === 'tasks' && method === 'POST') {
     try {
       const { assignedTo, title, description, dueDate } = req.body;
 
@@ -110,8 +109,8 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Get tasks assigned by this coach
-  if (path === '/tasks' && req.method === 'GET') {
+  // GET /api/coach/tasks
+  if (path === 'tasks' && method === 'GET') {
     try {
       const tasks = await prisma.task.findMany({
         where: { createdBy: user.id },
@@ -126,10 +125,10 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Get internee logs for review
-  if (path.match(/^\/internees\/\d+\/logs$/) && req.method === 'GET') {
+  // GET /api/coach/internees/:interneeId/logs
+  if (path.match(/^internees\/\d+\/logs$/) && method === 'GET') {
     try {
-      const interneeId = parseInt(path.split('/')[2], 10);
+      const interneeId = parseInt(path.split('/')[1], 10);
       
       const logs = await prisma.dailyLog.findMany({
         where: { userId: interneeId },
@@ -141,10 +140,10 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Submit feedback on log
-  if (path.match(/^\/logs\/\d+\/feedback$/) && req.method === 'POST') {
+  // POST /api/coach/logs/:logId/feedback
+  if (path.match(/^logs\/\d+\/feedback$/) && method === 'POST') {
     try {
-      const logId = parseInt(path.split('/')[2], 10);
+      const logId = parseInt(path.split('/')[1], 10);
       const { feedback, responseTimeHours } = req.body;
 
       if (!feedback) {
@@ -165,8 +164,8 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Submit evaluation
-  if (path === '/evaluations' && req.method === 'POST') {
+  // POST /api/coach/evaluations
+  if (path === 'evaluations' && method === 'POST') {
     try {
       const { interneeId, rating, feedback, evaluationType } = req.body;
 
@@ -190,8 +189,8 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Get evaluations given by this coach
-  if (path === '/evaluations' && req.method === 'GET') {
+  // GET /api/coach/evaluations
+  if (path === 'evaluations' && method === 'GET') {
     try {
       const evaluations = await prisma.evaluation.findMany({
         where: { coachId: user.id },
@@ -206,8 +205,8 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Get all internees CVs
-  if (path === '/cvs' && req.method === 'GET') {
+  // GET /api/coach/cvs
+  if (path === 'cvs' && method === 'GET') {
     try {
       const cvs = await prisma.cV.findMany({
         include: {
@@ -221,10 +220,10 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Get internee CV
-  if (path.match(/^\/internees\/\d+\/cv$/) && req.method === 'GET') {
+  // GET /api/coach/internees/:interneeId/cv
+  if (path.match(/^internees\/\d+\/cv$/) && method === 'GET') {
     try {
-      const interneeId = parseInt(path.split('/')[2], 10);
+      const interneeId = parseInt(path.split('/')[1], 10);
       
       const cv = await prisma.cV.findFirst({
         where: { userId: interneeId },
@@ -236,8 +235,8 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Get burnout alerts
-  if (path === '/alerts/burnout' && req.method === 'GET') {
+  // GET /api/coach/alerts/burnout
+  if (path === 'alerts/burnout' && method === 'GET') {
     try {
       const internees = await prisma.user.findMany({
         where: { assignedCoachId: user.id, role: 'INTERNEE' },
@@ -270,10 +269,10 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Get internee stats
-  if (path.match(/^\/internees\/\d+\/stats$/) && req.method === 'GET') {
+  // GET /api/coach/internees/:interneeId/stats
+  if (path.match(/^internees\/\d+\/stats$/) && method === 'GET') {
     try {
-      const interneeId = parseInt(path.split('/')[2], 10);
+      const interneeId = parseInt(path.split('/')[1], 10);
       
       const tasks = await prisma.task.findMany({ where: { assignedTo: interneeId } });
       const logs = await prisma.dailyLog.findMany({ where: { userId: interneeId } });
@@ -294,10 +293,10 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Mark internship complete
-  if (path.match(/^\/internees\/\d+\/complete$/) && req.method === 'POST') {
+  // POST /api/coach/internees/:interneeId/complete
+  if (path.match(/^internees\/\d+\/complete$/) && method === 'POST') {
     try {
-      const interneeId = parseInt(path.split('/')[2], 10);
+      const interneeId = parseInt(path.split('/')[1], 10);
       
       const internee = await prisma.user.update({
         where: { id: interneeId },
@@ -311,4 +310,4 @@ module.exports = async (req, res) => {
   }
 
   return res.status(404).json({ error: "Endpoint not found" });
-};
+}

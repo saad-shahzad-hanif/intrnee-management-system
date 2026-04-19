@@ -6,7 +6,7 @@ const jwt = require("jsonwebtoken");
 const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
 
-module.exports = async (req, res) => {
+export default async function handler(req, res) {
   // Set CORS headers
   res.setHeader('Access-Control-Allow-Origin', 'https://intrnee-management-system.vercel.app');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
@@ -16,12 +16,13 @@ module.exports = async (req, res) => {
     return res.status(200).end();
   }
 
-  const path = req.url;
+  const path = req.query.path || '';
+  const method = req.method;
 
   // ==================== AUTH ROUTES ====================
 
-  // Register
-  if (path === '/register' && req.method === 'POST') {
+  // POST /api/auth/register
+  if (path === 'register' && method === 'POST') {
     try {
       const { name, email, password, role, university, program, organization, profilePicture } = req.body;
 
@@ -67,14 +68,6 @@ module.exports = async (req, res) => {
         if (university) userData.university = university.trim();
       }
 
-      if (profilePicture && typeof profilePicture === 'string') {
-        if (profilePicture.length > 2000000) {
-          userData.profilePicture = profilePicture.substring(0, 2000000);
-        } else {
-          userData.profilePicture = profilePicture;
-        }
-      }
-
       const user = await prisma.user.create({
         data: userData,
       });
@@ -105,8 +98,8 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Login
-  if (path === '/login' && req.method === 'POST') {
+  // POST /api/auth/login
+  if (path === 'login' && method === 'POST') {
     try {
       const { email, password } = req.body;
 
@@ -155,8 +148,8 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Get current user
-  if (path === '/me' && req.method === 'GET') {
+  // GET /api/auth/me
+  if (path === 'me' && method === 'GET') {
     try {
       const authHeader = req.headers.authorization;
       if (!authHeader) {
@@ -192,8 +185,8 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Get coaches
-  if (path === '/coaches' && req.method === 'GET') {
+  // GET /api/auth/coaches
+  if (path === 'coaches' && method === 'GET') {
     try {
       const coaches = await prisma.user.findMany({
         where: { role: 'COACH' },
@@ -212,4 +205,4 @@ module.exports = async (req, res) => {
   }
 
   return res.status(404).json({ error: "Endpoint not found" });
-};
+}
