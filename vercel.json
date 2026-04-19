@@ -1,9 +1,9 @@
 {
   "rewrites": [
-    { "source": "/api/auth(.*)", "destination": "/api/auth.js" },
-    { "source": "/api/internee(.*)", "destination": "/api/internee.js" },
-    { "source": "/api/coach(.*)", "destination": "/api/coach.js" },
-    { "source": "/api/university(.*)", "destination": "/api/university.js" },
+    { "source": "/api/auth(.*)", "destination": "/auth.js" },
+    { "source": "/api/internee(.*)", "destination": "/internee.js" },
+    { "source": "/api/coach(.*)", "destination": "/coach.js" },
+    { "source": "/api/university(.*)", "destination": "/university.js" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
