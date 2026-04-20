@@ -1,0 +1,301 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  // DELETE THE OUTPUT LINE HERE
+}
+
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== DATABASE MODELS ====================
+
+enum UserRole {
+  INTERNEE
+  COACH
+  UNIVERSITY
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum MoodStatus {
+  GOOD
+  OK
+  BAD
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+}
+
+enum AttendanceMethod {
+  GPS_SIM
+  MANUAL
+}
+
+enum NotificationSeverity {
+  SUCCESS
+  INFO
+  WARNING
+  DANGER
+}
+
+// ==================== USER MANAGEMENT ====================
+
+model User {
+  id                    Int       @id @default(autoincrement())
+  name                  String    @db.VarChar(255)
+  email                 String    @unique @db.VarChar(255)
+  password              String    @db.Text
+  role                  UserRole
+  company               String?   @db.VarChar(255)
+  university            String?   @db.VarChar(255)
+  program               String?   @db.VarChar(255)  // Internee's study program
+  organization          String?   @db.VarChar(255)  // Coach's organization
+  profilePicture        String?   @db.Text          // Base64 or URL for profile picture
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  // Relations
+  assignedTasks         Task[]    @relation("AssignedTo")
+  createdTasks          Task[]    @relation("CreatedBy")
+  dailyLogs             DailyLog[]
+  attendanceRecords     Attendance[]
+  coachEvaluations      Evaluation[] @relation("Coach")
+  interneeEvaluations   Evaluation[] @relation("Internee")
+  cvRecords             CVRecord[]
+  weeklyReports         WeeklyReport[]
+  burnoutSignals        BurnoutSignal[]
+  certificatesIssued    Certificate[] @relation("Internee")
+  certificatesApproved  Certificate[] @relation("ApprovedBy")
+  coachRatings          CoachRating[] @relation("RatedCoach")
+  ratingReceivers       CoachRating[] @relation("Internee")
+  notifications         Notification[]
+
+  @@index([role])
+  @@index([email])
+}
+
+// ==================== TASK MANAGEMENT ====================
+
+model Task {
+  id            Int       @id @default(autoincrement())
+  title         String    @db.VarChar(255)
+  description   String?   @db.Text
+  status        TaskStatus @default(TODO)
+  assignedTo    Int?
+  createdBy     Int
+  dueDate       DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  assignee      User?     @relation("AssignedTo", fields: [assignedTo], references: [id], onDelete: SetNull)
+  creator       User      @relation("CreatedBy", fields: [createdBy], references: [id], onDelete: Cascade)
+
+  @@index([assignedTo])
+  @@index([createdBy])
+  @@index([status])
+}
+
+// ==================== DAILY LOGS ====================
+
+model DailyLog {
+  id              Int       @id @default(autoincrement())
+  userId          Int
+  date            DateTime  @db.Date
+  mood            MoodStatus
+  text            String    @db.Text
+  coachFeedback   String?   @db.Text
+  responseTimeHours Int?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([date])
+  @@unique([userId, date])
+}
+
+// ==================== ATTENDANCE ====================
+
+model Attendance {
+  id              Int       @id @default(autoincrement())
+  userId          Int
+  date            DateTime  @db.Date
+  status          AttendanceStatus
+  method          AttendanceMethod @default(GPS_SIM)
+  locationLabel   String?   @db.VarChar(255)
+  latitude        Float?
+  longitude       Float?
+  createdAt       DateTime  @default(now())
+
+  // Relations
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([date])
+  @@unique([userId, date])
+}
+
+// ==================== EVALUATIONS ====================
+
+model Evaluation {
+  id              Int       @id @default(autoincrement())
+  interneeId      Int
+  coachId         Int
+  month           DateTime  @db.Date
+  technical       Int       @default(3) // 1-5
+  communication   Int       @default(3) // 1-5
+  professionalism Int       @default(3) // 1-5
+  notes           String?   @db.Text
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  internee        User      @relation("Internee", fields: [interneeId], references: [id], onDelete: Cascade)
+  coach           User      @relation("Coach", fields: [coachId], references: [id], onDelete: Cascade)
+
+  @@index([interneeId])
+  @@index([coachId])
+  @@index([month])
+}
+
+// ==================== WEEKLY REPORTS ====================
+
+model WeeklyReport {
+  id              Int       @id @default(autoincrement())
+  userId          Int
+  weekOf          DateTime  @db.Date
+  accomplishments String    @db.Text
+  blockers        String?   @db.Text
+  nextSteps       String?   @db.Text
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([weekOf])
+  @@unique([userId, weekOf])
+}
+
+// ==================== CV RECORDS ====================
+
+model CVRecord {
+  id              Int       @id @default(autoincrement())
+  userId          Int       @unique
+  fileName        String    @db.VarChar(255)
+  fileSize        Int
+  fileUrl         String?   @db.Text
+  aiScore         Float?    // 0-100
+  aiReasoning     String?   @db.Text
+  uploadedAt      DateTime  @default(now())
+
+  // Relations
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ==================== BURNOUT SIGNALS ====================
+
+model BurnoutSignal {
+  id              Int       @id @default(autoincrement())
+  userId          Int
+  weekOf          DateTime  @db.Date
+  score           Int       // 0-100
+  alert           Boolean   @default(false)
+  reasoning       String?   @db.Text
+  createdAt       DateTime  @default(now())
+
+  // Relations
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([weekOf])
+}
+
+// ==================== CERTIFICATES ====================
+
+model Certificate {
+  id              Int       @id @default(autoincrement())
+  interneeId      Int
+  company         String    @db.VarChar(255)
+  durationLabel   String    @db.VarChar(50) // e.g., "4 weeks"
+  cloIds          String?   @db.Text // JSON array of CLO IDs
+  finalScore      Float?    // 0-100
+  issuedAt        DateTime?
+  approvedByUniversityId Int?
+  approvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+
+  // Relations
+  internee        User      @relation("Internee", fields: [interneeId], references: [id], onDelete: Cascade)
+  approvedBy      User?     @relation("ApprovedBy", fields: [approvedByUniversityId], references: [id], onDelete: SetNull)
+
+  @@index([interneeId])
+  @@index([approvedByUniversityId])
+}
+
+// ==================== COACH RATINGS ====================
+
+model CoachRating {
+  id              Int       @id @default(autoincrement())
+  interneeId      Int
+  coachId         Int
+  rating          Int       // 1-5
+  comment         String?   @db.Text
+  createdAt       DateTime  @default(now())
+
+  // Relations
+  internee        User      @relation("Internee", fields: [interneeId], references: [id], onDelete: Cascade)
+  coach           User      @relation("RatedCoach", fields: [coachId], references: [id], onDelete: Cascade)
+
+  @@index([interneeId])
+  @@index([coachId])
+}
+
+// ==================== NOTIFICATIONS ====================
+
+model Notification {
+  id              Int       @id @default(autoincrement())
+  userId          Int?      // null = broadcast to role
+  roleTarget      UserRole? // if userId is null, this targets a role
+  title           String    @db.VarChar(255)
+  message         String    @db.Text
+  severity        NotificationSeverity @default(INFO)
+  read            Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+
+  // Relations
+  user            User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([roleTarget])
+  @@index([read])
+}
+
+// ==================== CLO/PLO MANAGEMENT ====================
+
+model CLO {
+  id              Int       @id @default(autoincrement())
+  title           String    @db.VarChar(255)
+  description     String?   @db.Text
+  createdAt       DateTime  @default(now())
+}
