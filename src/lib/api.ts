@@ -2,7 +2,7 @@ import axios from 'axios'
 
 // Axios is used to model a production API layer.
 export const api = axios.create({
-  baseURL: 'https://intrnee-management-system.vercel.app', // Vercel API endpoint
+  baseURL: 'https://intrnee-management-system-production.up.railway.app', // Railway API endpoint
   timeout: 8_000,
   withCredentials: true,
 })
