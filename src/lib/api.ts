@@ -2,7 +2,7 @@ import axios from 'axios'
 
 // Axios is used to model a production API layer.
 export const api = axios.create({
-  baseURL: 'https://intrnee-management-system-production.up.railway.app', // Railway API endpoint
+  baseURL: '/api', // Use Vite proxy to localhost:5000
   timeout: 8_000,
   withCredentials: true,
 })
