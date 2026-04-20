@@ -1,9 +1,16 @@
 {
   "version": 2,
   "builds": [
+<<<<<<< HEAD
     { "src": "src/server.js", "use": "@vercel/node" }
   ],
   "routes": [
     { "src": "/api/(.*)", "dest": "src/server.js" }
+=======
+    { "src": "package.json", "use": "@vercel/node" }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/api/$1" }
+>>>>>>> f5ea805f9f1b8d0e7c1351e3c8182e5005841a98
   ]
 }
