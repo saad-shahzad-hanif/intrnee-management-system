@@ -15,6 +15,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+
 // ==================== DATABASE MODELS ====================
 
 enum UserRole {
