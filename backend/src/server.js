@@ -22,7 +22,6 @@ app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api/internee", require("./routes/interneeRoutes"));
 app.use("/api/coach", require("./routes/coachRoutes"));
 app.use("/api/university", require("./routes/universityRoutes"));
-app.use("/api/n8n", require("./routes/n8nRoutes"));
 
 app.use((req, res) => {
   res.status(404).json({ error: "Endpoint not found" });
