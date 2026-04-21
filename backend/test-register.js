@@ -1,30 +1,55 @@
-const http = require('http');
+const axios = require('axios');
 
-const data = JSON.stringify({
-  name: 'Test User',
-  email: 'test' + Date.now() + '@test.com',
-  password: 'password123',
-  role: 'INTERNEE'
-});
+const BASE_URL = 'https://intrnee-management-system.onrender.com';
 
-const req = http.request({
-  hostname: 'localhost',
-  port: 5000,
-  path: '/api/auth/register',
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    'Content-Length': data.length
+async function testFullFlow() {
+  console.log('Testing full registration + login flow...\n');
+
+  // Test Coach full flow
+  const coachEmail = `coach${Date.now()}@test.com`;
+  try {
+    // Register
+    const registerRes = await axios.post(`${BASE_URL}/api/auth/register`, {
+      name: 'Test Coach',
+      email: coachEmail,
+      password: 'password123',
+      role: 'COACH',
+      organization: 'Test Organization'
+    });
+    console.log('✅ COACH registration succeeded, token received');
+
+    // Login with the same credentials (like frontend does)
+    const loginRes = await axios.post(`${BASE_URL}/api/auth/login`, {
+      email: coachEmail,
+      password: 'password123',
+      role: 'COACH'  // Frontend sends role
+    });
+    console.log('✅ COACH login succeeded, user role:', loginRes.data.user.role);
+  } catch (err) {
+    console.log('❌ COACH flow failed:', err.response?.data || err.message);
   }
-}, (res) => {
-  let body = '';
-  res.on('data', (chunk) => body += chunk);
-  res.on('end', () => {
-    console.log('Status:', res.statusCode);
-    console.log('Response:', body);
-  });
-});
 
-req.on('error', (e) => console.log('Error:', e.message));
-req.write(data);
-req.end();
+  // Test University full flow
+  const uniEmail = `uni${Date.now()}@test.com`;
+  try {
+    const registerRes = await axios.post(`${BASE_URL}/api/auth/register`, {
+      name: 'Test University',
+      email: uniEmail,
+      password: 'password123',
+      role: 'UNIVERSITY',
+      university: 'Test University'
+    });
+    console.log('✅ UNIVERSITY registration succeeded');
+
+    const loginRes = await axios.post(`${BASE_URL}/api/auth/login`, {
+      email: uniEmail,
+      password: 'password123',
+      role: 'UNIVERSITY'
+    });
+    console.log('✅ UNIVERSITY login succeeded, user role:', loginRes.data.user.role);
+  } catch (err) {
+    console.log('❌ UNIVERSITY flow failed:', err.response?.data || err.message);
+  }
+}
+
+testFullFlow();
