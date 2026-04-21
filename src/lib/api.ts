@@ -9,7 +9,7 @@ const getBaseURL = () => {
   }
   // Default to Railway in production, localhost in development
   if (!import.meta.env.DEV) {
-    return 'https://intrnee-management-system-production.up.railway.app/api';
+    return 'https://intrnee-management-system.onrender.com/api';
   }
   return 'http://localhost:5000/api';
 };
