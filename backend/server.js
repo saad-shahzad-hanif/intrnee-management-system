@@ -9,7 +9,7 @@ const app = express();
 const corsOptions = {
   origin: [
     'https://intrnee-management-system.vercel.app',
-    'https://intrnee-management-system-production.up.railway.app',
+ 'https://intrnee-management-system.onrender.com',
     'http://localhost:5173',
     'http://localhost:3000'
   ],
