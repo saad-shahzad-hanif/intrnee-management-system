@@ -277,50 +277,44 @@ exports.uploadCV = async (req, res) => {
     const userId = req.user.id;
     const { fileName, fileSize, dataUrl } = req.body;
 
-    console.log('Upload CV request:', { userId, fileName, fileSize, hasDataUrl: !!dataUrl });
-
     if (!fileName || !fileSize) {
       return res.status(400).json({ error: "fileName and fileSize are required" });
     }
 
-    // Validate file size (max 5MB)
     if (fileSize > 5 * 1024 * 1024) {
       return res.status(400).json({ error: "File size must be less than 5MB" });
     }
 
-    // Calculate AI score and reasoning (simulated)
-    const aiScore = Math.floor(60 + Math.random() * 41); // 60-100
-    const reasoningPool = [
-      'Relevant tools and projects; would benefit from stronger measurable impact.',
-      'Good structure and clarity; add more outcomes and leadership signals.',
-      'Strong fundamentals; highlight collaboration and delivery timelines.',
-      'Clear project focus; consider adding testing and production experience.',
-    ];
-    const aiReasoning = reasoningPool[Math.floor(Math.random() * reasoningPool.length)];
+    // Start with a placeholder score — n8n will update it with real AI score
+    const aiScore = 50;
+    const aiReasoning = 'AI analysis in progress — refresh in 30 seconds for your real score.';
 
-    // Store the file URL (in a real app, this would be an S3/cloud storage URL)
-    // Store the full data URL so the frontend can download the uploaded file.
-    // This is a JSON-based MVP approach (not recommended for very large files).
     let fileUrl = null;
     if (dataUrl) {
-      // Ensure it's a string and limit size
-      fileUrl = String(dataUrl).substring(0, 5000000); // Limit to 5MB
+      fileUrl = String(dataUrl).substring(0, 5000000);
     }
 
-    console.log('Creating CV record...');
     const cvRecord = await prisma.cVRecord.upsert({
       where: { userId },
       update: { fileName, fileSize, fileUrl, aiScore, aiReasoning, uploadedAt: new Date() },
       create: { userId, fileName, fileSize, fileUrl, aiScore, aiReasoning },
     });
 
-    console.log('CV record created:', cvRecord.id);
+    // ── Trigger real AI scoring via n8n (non-blocking) ──
+    const { triggerCVRanking } = require('../routes/n8nRoutes');
+    triggerCVRanking({
+      interneeId: userId,
+      candidateName: req.user?.name || 'Applicant',
+      fileName: fileName,
+    });
+
     res.status(201).json(cvRecord);
   } catch (error) {
     console.error("Upload CV error:", error);
     res.status(500).json({ error: "Failed to upload CV: " + error.message });
   }
 };
+
 
 exports.getCV = async (req, res) => {
   try {

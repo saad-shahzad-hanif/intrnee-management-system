@@ -1,6 +1,8 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
-const bcrypt = require("bcrypt");
+// backend/src/controllers/authController.js
+// UPDATED: adds onboarding email trigger after internee registration
+
+const prisma = require('../prisma/client');
+const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
@@ -9,38 +11,16 @@ exports.register = async (req, res) => {
   try {
     const { name, email, password, role, university, program, organization, profilePicture } = req.body;
 
-    console.log('Registration request:', { name, email, role, hasProfilePicture: !!profilePicture, profilePictureLength: profilePicture?.length });
+    if (!name || !name.trim()) return res.status(400).json({ error: "Name is required" });
+    if (!email || !email.trim()) return res.status(400).json({ error: "Email is required" });
+    if (!password || password.length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
+    if (!role || !["INTERNEE", "COACH", "UNIVERSITY"].includes(role)) return res.status(400).json({ error: "Valid role is required" });
 
-    // Validations
-    if (!name || !name.trim()) {
-      return res.status(400).json({ error: "Name is required" });
-    }
+    const existingUser = await prisma.user.findUnique({ where: { email: email.trim() } });
+    if (existingUser) return res.status(409).json({ error: "Email already registered" });
 
-    if (!email || !email.trim()) {
-      return res.status(400).json({ error: "Email is required" });
-    }
-
-    if (!password || password.length < 6) {
-      return res.status(400).json({ error: "Password must be at least 6 characters" });
-    }
-
-    if (!role || !["INTERNEE", "COACH", "UNIVERSITY"].includes(role)) {
-      return res.status(400).json({ error: "Valid role is required" });
-    }
-
-    // Check if email already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email: email.trim() },
-    });
-
-    if (existingUser) {
-      return res.status(409).json({ error: "Email already registered" });
-    }
-
-    // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Create user with role-specific fields
     const userData = {
       name: name.trim(),
       email: email.trim(),
@@ -48,7 +28,6 @@ exports.register = async (req, res) => {
       role: role.toUpperCase(),
     };
 
-    // Add role-specific fields
     if (role === 'INTERNEE') {
       if (university) userData.university = university.trim();
       if (program) userData.program = program.trim();
@@ -58,26 +37,28 @@ exports.register = async (req, res) => {
       if (university) userData.university = university.trim();
     }
 
-    // Add profile picture if provided (limit size to 2MB)
     if (profilePicture && typeof profilePicture === 'string') {
-      if (profilePicture.length > 2000000) {
-        console.warn('Profile picture too large, truncating...');
-        userData.profilePicture = profilePicture.substring(0, 2000000);
-      } else {
-        userData.profilePicture = profilePicture;
-      }
+      userData.profilePicture = profilePicture.length > 2000000
+        ? profilePicture.substring(0, 2000000)
+        : profilePicture;
     }
 
-    console.log('Creating user with data:', { ...userData, password: '[REDACTED]' });
-    
-    const user = await prisma.user.create({
-      data: userData,
-    });
+    const user = await prisma.user.create({ data: userData });
 
+    // ── Trigger onboarding email for internees (non-blocking) ──
+    if (role === 'INTERNEE') {
+      const { triggerOnboardingEmail } = require('./n8nRoutes');
+      triggerOnboardingEmail({
+        interneeName: user.name,
+        interneeEmail: user.email,
+        companyName: user.company || 'Software House',
+        coachName: 'Your Assigned Coach',
+        coachEmail: '',
+        supervisorName: 'University Supervisor',
+        startDate: new Date().toLocaleDateString('en-PK'),
+      });
+    }
 
-    console.log('User created successfully:', user.id);
-
-    // Generate JWT
     const token = jwt.sign(
       { id: user.id, email: user.email, role: user.role },
       JWT_SECRET,
@@ -95,7 +76,6 @@ exports.register = async (req, res) => {
         university: user.university,
         program: user.program,
         organization: user.organization,
-        profilePicture: user.profilePicture,
       },
     });
   } catch (error) {
@@ -107,28 +87,14 @@ exports.register = async (req, res) => {
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
+    if (!email || !password) return res.status(400).json({ error: "Email and password are required" });
 
-    if (!email || !password) {
-      return res.status(400).json({ error: "Email and password are required" });
-    }
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) return res.status(401).json({ error: "Invalid email or password" });
 
-    // Find user
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (!user) {
-      return res.status(401).json({ error: "Invalid email or password" });
-    }
-
-    // Compare password
     const isValidPassword = await bcrypt.compare(password, user.password);
+    if (!isValidPassword) return res.status(401).json({ error: "Invalid email or password" });
 
-    if (!isValidPassword) {
-      return res.status(401).json({ error: "Invalid email or password" });
-    }
-
-    // Generate JWT
     const token = jwt.sign(
       { id: user.id, email: user.email, role: user.role },
       JWT_SECRET,
@@ -160,33 +126,15 @@ exports.getCurrentUser = async (req, res) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user.id },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        company: true,
-        university: true,
-        program: true,
-        organization: true,
-        profilePicture: true,
-        createdAt: true,
-      },
+      select: { id: true, name: true, email: true, role: true, company: true, university: true, program: true, organization: true, profilePicture: true, createdAt: true },
     });
-
-    if (!user) {
-      return res.status(404).json({ error: "User not found" });
-    }
-
+    if (!user) return res.status(404).json({ error: "User not found" });
     res.json(user);
   } catch (error) {
-    console.error("Get current user error:", error);
     res.status(500).json({ error: "Failed to get user" });
   }
 };
 
-// ==================== COACH DIRECTORY ====================
-// Used by the Internee "Rate Coach" UI to select a coach for the current company.
 exports.getCoaches = async (req, res) => {
   try {
     const coaches = await prisma.user.findMany({
@@ -194,10 +142,8 @@ exports.getCoaches = async (req, res) => {
       select: { id: true, name: true, email: true, company: true },
       orderBy: { name: "asc" },
     });
-
     res.json(coaches);
   } catch (error) {
-    console.error("Get coaches error:", error);
     res.status(500).json({ error: "Failed to fetch coaches" });
   }
 };
