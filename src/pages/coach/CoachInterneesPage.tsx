@@ -9,7 +9,7 @@ import { attendancePct, evaluationScorePct, healthScore, latestBurnoutScore, tas
 import { api } from '../../lib/api'
 
 interface Internee {
-  id: number
+  id: string | number
   name: string
   email: string
   company: string
@@ -56,15 +56,20 @@ export default function CoachInterneesPage() {
   }, [])
 
   const rows = useMemo(() => {
-    return internees.map((u) => {
-      const a = attendancePct(att, u.id)
-      const t = taskCompletionPct(tasks, u.id)
-      const e = evaluationScorePct(evals, u.id)
-      const b = latestBurnoutScore(burnout, u.id)
+    const interns = coach.company
+      ? internees.filter((u) => u.company === coach.company)
+      : internees
+
+    return interns.map((u) => {
+      const userId = String(u.id)
+      const a = attendancePct(att, userId)
+      const t = taskCompletionPct(tasks, userId)
+      const e = evaluationScorePct(evals, userId)
+      const b = latestBurnoutScore(burnout, userId)
       const h = healthScore({ attendancePct: a, taskCompletionPct: t, evaluationPct: e, burnoutScore: b })
-      return { u, approved: !!approvals[u.id], a, t, b, h }
+      return { u, approved: !!approvals[userId], a, t, b, h }
     })
-  }, [approvals, att, burnout, evals, tasks, internees])
+  }, [approvals, att, burnout, coach.company, evals, tasks, internees])
 
   return (
     <Card>
@@ -133,10 +138,10 @@ export default function CoachInterneesPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="secondary" size="sm" onClick={() => setApproval({ userId: r.u.id, approved: false })}>
+                    <Button variant="secondary" size="sm" onClick={() => setApproval({ userId: String(r.u.id), approved: false })}>
                       Reject
                     </Button>
-                    <Button size="sm" onClick={() => setApproval({ userId: r.u.id, approved: true })}>
+                    <Button size="sm" onClick={() => setApproval({ userId: String(r.u.id), approved: true })}>
                       Approve
                     </Button>
                   </div>
