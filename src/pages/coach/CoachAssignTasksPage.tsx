@@ -106,7 +106,7 @@ export default function CoachAssignTasksPage() {
       await api.post('/coach/assign-task', {
         title: title.trim(),
         description: description.trim() || null,
-        userId: userId,
+        assignedToId: userId,
       })
 
       // Local notification
