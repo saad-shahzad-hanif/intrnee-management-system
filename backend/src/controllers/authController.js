@@ -47,16 +47,20 @@ exports.register = async (req, res) => {
 
     // ── Trigger onboarding email for internees (non-blocking) ──
     if (role === 'INTERNEE') {
-      const { triggerOnboardingEmail } = require('./n8nRoutes');
-      triggerOnboardingEmail({
-        interneeName: user.name,
-        interneeEmail: user.email,
-        companyName: user.company || 'Software House',
-        coachName: 'Your Assigned Coach',
-        coachEmail: '',
-        supervisorName: 'University Supervisor',
-        startDate: new Date().toLocaleDateString('en-PK'),
-      });
+      try {
+        const { triggerOnboardingEmail } = require('../routes/n8nRoutes');
+        triggerOnboardingEmail({
+          interneeName: user.name,
+          interneeEmail: user.email,
+          companyName: user.company || 'Software House',
+          coachName: 'Your Assigned Coach',
+          coachEmail: '',
+          supervisorName: 'University Supervisor',
+          startDate: new Date().toLocaleDateString('en-PK'),
+        });
+      } catch (hookError) {
+        console.error('Onboarding trigger error:', hookError);
+      }
     }
 
     const token = jwt.sign(
