@@ -1,9 +1,11 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Building2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card'
 import { Badge } from '../../components/ui/Badge'
 import { useDataStore } from '../../store/data'
+import { api } from '../../lib/api'
 import { attendancePct, evaluationScorePct, healthScore, latestBurnoutScore, taskCompletionPct } from '../../lib/metrics'
+import type { User } from '../../types'
 
 export default function UniversityInterneesPage() {
   const users = useDataStore((s) => s.users)
@@ -12,8 +14,30 @@ export default function UniversityInterneesPage() {
   const evals = useDataStore((s) => s.evaluations)
   const burnout = useDataStore((s) => s.burnout)
 
+  const [fetchedInternees, setFetchedInternees] = useState<User[] | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const fetchInternees = async () => {
+      try {
+        setLoading(true)
+        const response = await api.get<User[]>('/university/internees')
+        setFetchedInternees(response.data)
+        setError(null)
+      } catch (err: any) {
+        console.error('Failed to fetch university internees', err)
+        setError('Unable to load internees from the server.')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchInternees()
+  }, [])
+
   const rows = useMemo(() => {
-    const interns = users.filter((u) => u.role === 'INTERNEE')
+    const interns = (fetchedInternees ?? users.filter((u) => u.role === 'INTERNEE'))
     return interns
       .map((u) => {
         const a = attendancePct(att, u.id)
@@ -24,7 +48,7 @@ export default function UniversityInterneesPage() {
         return { u, a, t, b, h }
       })
       .sort((a, b) => b.h - a.h)
-  }, [att, burnout, evals, tasks, users])
+  }, [att, burnout, evals, tasks, users, fetchedInternees])
 
   return (
     <Card>
@@ -36,7 +60,25 @@ export default function UniversityInterneesPage() {
       </CardHeader>
       <CardContent>
         <div className="space-y-2">
-          {rows.map((r) => (
+          {loading && (
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm text-slate-600">
+              Loading internees...
+            </div>
+          )}
+
+          {error && (
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm text-rose-600">
+              {error}
+            </div>
+          )}
+
+          {!loading && !error && rows.length === 0 && (
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm text-slate-600">
+              No internees found.
+            </div>
+          )}
+
+          {!loading && !error && rows.map((r) => (
             <div key={r.u.id} className="rounded-xl border border-slate-200 bg-white px-4 py-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -60,11 +102,6 @@ export default function UniversityInterneesPage() {
               </div>
             </div>
           ))}
-          {rows.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm text-slate-600">
-              No internees found.
-            </div>
-          ) : null}
         </div>
       </CardContent>
     </Card>
